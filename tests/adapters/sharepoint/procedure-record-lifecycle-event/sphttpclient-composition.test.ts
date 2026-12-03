@@ -8,13 +8,13 @@
  */
 
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
+import { buildSync } from "esbuild";
 import {
   PROCEDURE_RECORD_LIFECYCLE_EVENT_EXPECTED_TEXT_COLUMNS,
   PROCEDURE_RECORD_LIFECYCLE_EVENT_LIST_DISPLAY_NAME,
@@ -41,18 +41,14 @@ const transportSource = fileURLToPath(
   ),
 );
 const transportBundle = path.join(tmpdir(), "gate3-lifecycle-sphttpclient-list-transport.cjs");
-execFileSync(
-  require.resolve("esbuild/bin/esbuild"),
-  [
-    transportSource,
-    "--bundle",
-    "--platform=node",
-    "--format=cjs",
-    `--outfile=${transportBundle}`,
-    "--log-level=error",
-  ],
-  { stdio: "pipe" },
-);
+buildSync({
+  entryPoints: [transportSource],
+  bundle: true,
+  platform: "node",
+  format: "cjs",
+  outfile: transportBundle,
+  logLevel: "error",
+});
 
 type LifecycleSpHttpModule = {
   PROCEDURE_RECORD_LIFECYCLE_EVENT_TEST_ONLY_LIST_GUID: string;

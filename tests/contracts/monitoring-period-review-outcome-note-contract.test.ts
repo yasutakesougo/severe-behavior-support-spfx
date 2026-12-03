@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { buildSync } from "esbuild";
 import {
   MONITORING_PERIOD_REVIEW_OUTCOME_NOTE_LIVE_WRITE_AUTHORIZED,
   MONITORING_PERIOD_REVIEW_OUTCOME_NOTE_MAX_LENGTH,
@@ -41,47 +39,31 @@ describe("MonitoringPeriodReviewOutcomeNote contract", () => {
   // prettier-ignore
   it("regenerates the checked-in narrow SPFx bridge byte-for-byte", () => {
     const repoRoot = process.cwd();
-    const require = createRequire(import.meta.url);
-    const esbuildBin = require.resolve("esbuild/bin/esbuild");
-    const tempDir = mkdtempSync(
-      path.join(tmpdir(), "review-outcome-note-bridge-"),
-    );
-    const generatedPath = path.join(
-      tempDir,
-      "monitoring-period-review-outcome-note.bundle.js",
-    );
+    const buildResult = buildSync({
+      entryPoints: ["src/domain/monitoring-period-review-outcome-note-spfx-entry.ts"],
+      bundle: true,
+      format: "cjs",
+      target: "es2015",
+      platform: "neutral",
+      write: false,
+      logLevel: "error",
+      absWorkingDir: repoRoot,
+    });
 
-    try {
-      execFileSync(
-        esbuildBin,
-        [
-          "src/domain/monitoring-period-review-outcome-note-spfx-entry.ts",
-          "--bundle",
-          "--format=cjs",
-          "--target=es2015",
-          "--platform=neutral",
-          `--outfile=${generatedPath}`,
-        ],
-        { cwd: repoRoot, stdio: "pipe" },
-      );
-
-      const generated = readFileSync(generatedPath);
-      const committed = readFileSync(
-        path.join(
-          repoRoot,
-          "spfx/src/sbs-domain/monitoring-period-review-outcome-note.bundle.js",
-        ),
-      );
-      if (!generated.equals(committed)) {
-        console.error(`GENERATED_BUNDLE_BASE64=${generated.toString("base64")}`);
-      }
-      assert.deepEqual(
-        committed,
-        generated,
-        "checked-in note bridge must equal canonical regeneration",
-      );
-    } finally {
-      rmSync(tempDir, { recursive: true, force: true });
+    const generated = Buffer.from(buildResult.outputFiles[0].contents);
+    const committed = readFileSync(
+      path.join(
+        repoRoot,
+        "spfx/src/sbs-domain/monitoring-period-review-outcome-note.bundle.js",
+      ),
+    );
+    if (!generated.equals(committed)) {
+      console.error(`GENERATED_BUNDLE_BASE64=${generated.toString("base64")}`);
     }
+    assert.deepEqual(
+      committed,
+      generated,
+      "checked-in note bridge must equal canonical regeneration",
+    );
   });
 });
