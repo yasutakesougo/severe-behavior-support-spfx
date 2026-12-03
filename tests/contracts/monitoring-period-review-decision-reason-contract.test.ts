@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { buildSync } from "esbuild";
 import { format } from "prettier";
 import {
   MONITORING_PERIOD_REVIEW_DECISION_REASON_LIVE_WRITE_AUTHORIZED,
@@ -42,43 +40,29 @@ describe("MonitoringPeriodReviewDecisionReason contract", () => {
 
   it("regenerates the checked-in narrow SPFx bridge byte-for-byte", async () => {
     const repoRoot = process.cwd();
-    const require = createRequire(import.meta.url);
-    const esbuildBin = require.resolve("esbuild/bin/esbuild");
-    const tempDir = mkdtempSync(path.join(tmpdir(), "review-decision-reason-bridge-"));
-    const generatedPath = path.join(tempDir, "monitoring-period-review-decision-reason.bundle.js");
+    const buildResult = buildSync({
+      entryPoints: ["src/domain/monitoring-period-review-decision-reason-spfx-entry.ts"],
+      bundle: true,
+      format: "cjs",
+      target: "es2015",
+      platform: "neutral",
+      write: false,
+      logLevel: "error",
+      absWorkingDir: repoRoot,
+    });
 
-    try {
-      execFileSync(
-        esbuildBin,
-        [
-          "src/domain/monitoring-period-review-decision-reason-spfx-entry.ts",
-          "--bundle",
-          "--format=cjs",
-          "--target=es2015",
-          "--platform=neutral",
-          `--outfile=${generatedPath}`,
-        ],
-        { cwd: repoRoot, stdio: "pipe" },
-      );
-
-      const generated = Buffer.from(
-        await format(readFileSync(generatedPath, "utf8"), {
-          parser: "babel",
-        }),
-      );
-      const committed = readFileSync(
-        path.join(
-          repoRoot,
-          "spfx/src/sbs-domain/monitoring-period-review-decision-reason.bundle.js",
-        ),
-      );
-      assert.deepEqual(
-        committed,
-        generated,
-        "checked-in reason bridge must equal canonical esbuild + Prettier regeneration",
-      );
-    } finally {
-      rmSync(tempDir, { recursive: true, force: true });
-    }
+    const generated = Buffer.from(
+      await format(buildResult.outputFiles[0].text, {
+        parser: "babel",
+      }),
+    );
+    const committed = readFileSync(
+      path.join(repoRoot, "spfx/src/sbs-domain/monitoring-period-review-decision-reason.bundle.js"),
+    );
+    assert.deepEqual(
+      committed,
+      generated,
+      "checked-in reason bridge must equal canonical esbuild + Prettier regeneration",
+    );
   });
 });

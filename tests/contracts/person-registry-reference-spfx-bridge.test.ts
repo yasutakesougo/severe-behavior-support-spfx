@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { buildSync } from "esbuild";
 import { format } from "prettier";
 
 describe("person-registry reference SPFx bridge", () => {
@@ -38,42 +39,31 @@ describe("person-registry reference SPFx bridge", () => {
 
   it("regenerates the checked-in bundle byte-for-byte", async () => {
     const repoRoot = process.cwd();
-    const require = createRequire(import.meta.url);
-    const esbuildBin = require.resolve("esbuild/bin/esbuild");
-    const tempDir = mkdtempSync(path.join(tmpdir(), "person-registry-reference-bridge-"));
-    const generatedPath = path.join(tempDir, "person-registry-reference.bundle.js");
+    const buildResult = buildSync({
+      entryPoints: ["src/integration/person-registry/person-registry-reference-spfx-entry.ts"],
+      bundle: true,
+      format: "cjs",
+      target: "es2015",
+      platform: "neutral",
+      write: false,
+      logLevel: "error",
+      absWorkingDir: repoRoot,
+    });
 
-    try {
-      execFileSync(
-        esbuildBin,
-        [
-          "src/integration/person-registry/person-registry-reference-spfx-entry.ts",
-          "--bundle",
-          "--format=cjs",
-          "--target=es2015",
-          "--platform=neutral",
-          `--outfile=${generatedPath}`,
-        ],
-        { cwd: repoRoot, stdio: "pipe" },
-      );
-
-      const generated = Buffer.from(
-        await format(readFileSync(generatedPath, "utf8"), {
-          parser: "babel",
-          printWidth: 100,
-        }),
-      );
-      const committed = readFileSync(
-        path.join(repoRoot, "spfx/src/sbs-domain/person-registry-reference.bundle.js"),
-      );
-      assert.deepEqual(
-        committed,
-        generated,
-        "checked-in person-registry bridge must equal canonical esbuild + Prettier regeneration",
-      );
-    } finally {
-      rmSync(tempDir, { recursive: true, force: true });
-    }
+    const generated = Buffer.from(
+      await format(buildResult.outputFiles[0].text, {
+        parser: "babel",
+        printWidth: 100,
+      }),
+    );
+    const committed = readFileSync(
+      path.join(repoRoot, "spfx/src/sbs-domain/person-registry-reference.bundle.js"),
+    );
+    assert.deepEqual(
+      committed,
+      generated,
+      "checked-in person-registry bridge must equal canonical esbuild + Prettier regeneration",
+    );
   });
 
   it("keeps canonical and SPFx declaration shapes mutually assignable", () => {
@@ -104,9 +94,12 @@ void spfxResolution;
 `,
       );
 
+      const require = createRequire(import.meta.url);
+      const tscBin = require.resolve("typescript/bin/tsc");
       execFileSync(
-        path.join(repoRoot, "node_modules/.bin/tsc"),
+        process.execPath,
         [
+          tscBin,
           "--noEmit",
           "--strict",
           "--skipLibCheck",
