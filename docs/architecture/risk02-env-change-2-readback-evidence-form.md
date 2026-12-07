@@ -15,9 +15,10 @@ Status: TEMPLATE / NOT YET FILLED
 
 1. 実行前に runbook §2 の PLANNED 値と変更票ドラフトを照合する
 2. 作成・設定のたびに、下の **読み戻し欄**だけを埋める
-3. パスワード / token / Cookie / Secret / 一時パスワードは **一切書かない**
-4. 詳細 ACL 画面や秘密を含む証跡は `<DRAFT_PRIVATE_EVIDENCE_STORE>` のみ
-5. ②は §8 の撤回手順確認まで。③の試験結果欄は設けない（別 GO）
+3. Object ID / UPN / ライセンス結果 / 権限結果のみを、**アクセスを制限した**本様式へ記録する
+4. パスワード / 一時パスワード / 復旧コード / token / Cookie / Secret は、私有保管分を含む**すべての試験証跡へ記録禁止**。認証資格情報は組織承認の資格情報管理手段で取り扱う
+5. 非秘密の画面証跡・ACL ダンプのみ `<DRAFT_PRIVATE_EVIDENCE_STORE>` 可（資格情報を含めない）
+6. ②は §8 の撤回手順確認まで。③の試験結果欄は設けない（別 GO）
 
 ---
 
@@ -30,7 +31,8 @@ Status: TEMPLATE / NOT YET FILLED
 | 実行終了（Asia/Tokyo） | |
 | 参照した変更票ドラフト識別子 / 版 | |
 | 本会話 GO 参照 | RISK-02｜② 環境変更 GO |
-| 私有証跡保管先（パスまたは場所ラベルのみ） | |
+| 本様式のアクセス制限（記入済み副本） | [ ] 制限済み |
+| 非秘密の私有画面証跡保管先（パスまたは場所ラベルのみ。資格情報なし） | |
 | ②判定 | `PASS candidate` / `HOLD` / （未記入） |
 | HOLD 理由（該当時） | |
 
@@ -48,7 +50,10 @@ Status: TEMPLATE / NOT YET FILLED
 | `RISK02-DENY-B` | 直接アクセス拒否確認用 B | | | | [ ] Yes | |
 
 ```text
-禁止: パスワード、復旧コード、session、token をこの表へ書かない
+記録してよい: Object ID / UPN（および表示名）
+禁止: パスワード、一時パスワード、復旧コード、session、token、Cookie、Secret
+      （本様式・私有保管・その他の試験証跡すべて）
+認証資格情報の扱い: 組織が承認した資格情報管理手段のみ
 ```
 
 ---
@@ -171,7 +176,9 @@ Status: TEMPLATE / NOT YET FILLED
 | 想定外の継承・共有なし | [ ] |
 | 付与差分を列挙した | [ ] |
 | 撤回手順を確認した | [ ] |
-| 資格情報を本様式・通常ログへ出していない | [ ] |
+| パスワード等を私有保管分含むすべての試験証跡へ残していない | [ ] |
+| 認証資格情報は組織承認の管理手段のみで扱った | [ ] |
+| 記入済み本様式をアクセス制限した | [ ] |
 | ③の試験を実施していない | [ ] |
 | 独立確認を②完了と混同していない | [ ] |
 
@@ -199,10 +206,17 @@ Status: TEMPLATE / NOT YET FILLED
 ## 10. 非記録事項（再掲）
 
 ```text
-password / temporary password
-token / Cookie / refresh token / client secret
-MFA 復旧コード
-ライセンスキー
-本番個人情報
-③の試験合否（別様式・別 GO）
+すべての試験証跡（本様式・私有保管・通常ログ・GitHub・Agent 会話）で禁止:
+  password / temporary password
+  token / Cookie / refresh token / client secret
+  MFA 復旧コード
+  ライセンスキー
+
+認証資格情報:
+  組織が承認した資格情報管理手段でのみ取り扱う
+  試験証跡へ残さない
+
+その他:
+  本番個人情報
+  ③の試験合否（別様式・別 GO）
 ```
