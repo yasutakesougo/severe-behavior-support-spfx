@@ -61,7 +61,7 @@ Background Agent contract exception: NONE
 
 ## 2. 作成前固定（PLANNED）— 実行前に記載・確認
 
-> 実アカウント ID、ライセンス割当結果、サイト・リスト ID、実効権限はここに書かない。  
+> 実アカウント ID、ライセンス割当結果、サイト・リスト ID、実効権限はここに書かない。
 > それらは [`risk02-env-change-2-readback-evidence-form.md`](./risk02-env-change-2-readback-evidence-form.md) の読み戻し欄へ記録する。
 
 ### 2.1 試験 4 役 — 予定識別子
