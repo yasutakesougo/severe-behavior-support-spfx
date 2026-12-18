@@ -87,6 +87,34 @@ describe("FIELD-STAFF-MULTI-USER-UX-POLISH-1 Unit 6 per-user draft resume", () =
     });
   });
 
+  it("restores a time-only edit, including clearing the default timestamp", () => {
+    const empty = snapshot({ saveState: "unsaved" });
+    for (const performedAtLocal of ["2026-08-13T15:20", ""]) {
+      const edited = { ...empty, draft: { ...empty.draft, performedAtLocal } };
+      const stored = rememberUserSessionDraft({}, CONTEXT_A.userId, edited);
+      expect(
+        resolveProcedureRecordResume({
+          authorized: true,
+          snapshot: snapshotForUser(stored, CONTEXT_A.userId),
+          currentContext: CONTEXT_A,
+        }),
+      ).toEqual({ resumed: true, draft: edited.draft, saveState: "unsaved" });
+    }
+  });
+
+  it("does not restore when organization or site differs", () => {
+    const entered = snapshot({ saveState: "unsaved", result: "PERFORMED_AS_PLANNED" });
+    for (const currentContext of [
+      { ...CONTEXT_A, organizationId: "synthetic-other-org" },
+      { ...CONTEXT_A, siteId: "SITE-HOM" },
+    ]) {
+      expect(
+        resolveProcedureRecordResume({ authorized: true, snapshot: entered, currentContext })
+          .resumed,
+      ).toBe(false);
+    }
+  });
+
   it("resumes save_failed and save_outcome_unknown without collapsing 5-state", () => {
     const failed = snapshot({
       saveState: "save_failed",

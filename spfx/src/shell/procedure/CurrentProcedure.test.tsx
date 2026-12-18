@@ -142,6 +142,30 @@ describe("CurrentProcedure Component (A2 / W2-A presentation integration)", () =
     expect(onBackToUserDetail).toHaveBeenCalledTimes(1);
   });
 
+  it("shows only verified plan-version goals in a collapsed read-only disclosure", () => {
+    const presentation = {
+      ...baseResolvedPresentation,
+      projection: { ...baseResolvedPresentation.projection!, planGoals: ["合成目標"] },
+    };
+    act(() => {
+      ReactDOM.render(<CurrentProcedure presentation={presentation} readOnly />, container);
+    });
+    const disclosure = container.querySelector<HTMLDetailsElement>(
+      "details[data-field-workflow='plan-goals']",
+    );
+    expect(disclosure?.open).toBe(false);
+    expect(disclosure?.querySelector("summary")?.textContent).toBe("この計画版の支援目標");
+    expect(disclosure?.textContent).toContain("合成目標");
+    expect(container.querySelector('[data-field-workflow="record-procedure-cta"]')).toBeNull();
+    act(() => {
+      ReactDOM.render(
+        <CurrentProcedure presentation={{ ...presentation, lookupStatus: "LOADING" }} readOnly />,
+        container,
+      );
+    });
+    expect(container.querySelector("details[data-field-workflow='plan-goals']")).toBeNull();
+  });
+
   it("TC-CONFLICT-01: Occurrence with '確認が必要' renders procedure-conflict-warning banner above body", () => {
     const props: CurrentProcedureProps = {
       presentation: {

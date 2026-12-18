@@ -6,12 +6,16 @@ import type { ShellSiteSelection } from "../ux/site-selection";
 import {
   buildOverviewCurrentProcedurePresentation,
   mintProcedureTargetKey,
+  resolvePlanVersionGoals,
   useCanonicalProcedureCoordinator,
   type CurrentProcedureViewState,
   type ProcedureTargetIdentity,
 } from "./canonical-procedure-adapter";
 import { getKioskSyntheticTodaySupportItems } from "./kiosk-today-support-fixture";
-import { DefaultW2SyntheticProcedureDataSource } from "./w2-synthetic-procedure-fixture";
+import {
+  DefaultW2SyntheticProcedureDataSource,
+  W2_SYNTHETIC_SUPPORT_PLAN_VERSION_1,
+} from "./w2-synthetic-procedure-fixture";
 
 beforeAll(() => {
   const g = globalThis as { TextEncoder?: { new (): unknown } };
@@ -79,6 +83,35 @@ describe("Canonical Procedure Coordinator & Presentation Adapter (A2 / W2-A)", (
   afterEach(() => {
     ReactDOM.unmountComponentAtNode(container);
     container.remove();
+  });
+
+  it("projects an exact plan version only, excluding foreign scope, duplicates and invalid goals", () => {
+    const plan = W2_SYNTHETIC_SUPPORT_PLAN_VERSION_1;
+    const item = items[0];
+    const target: ProcedureTargetIdentity = {
+      organizationId: plan.OrganizationId,
+      siteId: plan.SiteId,
+      userId: plan.UserId,
+      planId: plan.planId,
+      planVersion: plan.version,
+      occurrenceId: item.occurrenceId,
+      localDate: item.localDate,
+      procedureId: item.procedure.ProcedureId,
+      procedureVersion: item.procedure.ProcedureVersion,
+      scheduleItemId: item.scheduleItemId,
+    };
+    const unrelated = [
+      { ...plan, OrganizationId: "synthetic-other-org" },
+      { ...plan, SiteId: "SITE-HOM" },
+      { ...plan, UserId: "synthetic-other-user" },
+      { ...plan, planId: "other-plan" },
+      { ...plan, version: plan.version + 1 },
+    ].map((p) => ({ ...p, goals: ["別の目標"] }));
+    expect(resolvePlanVersionGoals(unrelated, target)).toBeUndefined();
+    expect(resolvePlanVersionGoals([...unrelated, plan], target)).toEqual(plan.goals);
+    expect(resolvePlanVersionGoals([plan, plan], target)).toBeUndefined();
+    expect(resolvePlanVersionGoals([{ ...plan, goals: [" "] }], target)).toBeUndefined();
+    expect(resolvePlanVersionGoals([{ ...plan, goals: [] }], target)).toEqual([]);
   });
 
   it("hides the previous body on the first commit when reopening the same occurrence", async () => {
@@ -308,6 +341,14 @@ describe("Canonical Procedure Coordinator & Presentation Adapter (A2 / W2-A)", (
     });
     expect(pres1.occurrenceStatus).toBe("記録済み");
     expect(pres1.projection).toBeDefined();
+    expect(pres1.projection?.planGoals).toEqual(W2_SYNTHETIC_SUPPORT_PLAN_VERSION_1.goals);
+    const mismatched = buildOverviewCurrentProcedurePresentation({
+      viewState: currentState!,
+      selectedOccurrenceItem: itemLunch,
+      activeOrganizationId: "synthetic-other-org",
+      activeSiteId: "SITE-ISG",
+    });
+    expect(mismatched.projection?.planGoals).toBeUndefined();
 
     // 2. Update effectiveStatus to "取消済み" (same identity keys)
     const updatedItemCancelled: TodaySupportItem = {

@@ -194,3 +194,18 @@
     padding: sbs.$space-3;
   }
 }
+
+.planGoals {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.planGoals summary {
+  box-sizing: border-box;
+}
+
+.planGoalList {
+  margin: sbs.$space-3 0 0;
+  padding-left: sbs.$space-5;
+  line-height: sbs.$line-height-body;
+}

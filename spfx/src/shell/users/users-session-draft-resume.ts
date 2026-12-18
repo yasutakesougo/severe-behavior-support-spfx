@@ -15,26 +15,29 @@ export type UsersSessionDraftByUserId = Readonly<Record<string, ProcedureRecordF
 
 export const USERS_SESSION_DRAFT_RESUME_EMPTY: UsersSessionDraftByUserId = {};
 
-function bindingContextKey(context: ProcedureBindingContext): string {
-  return [
-    context.userId,
-    context.planId,
-    String(context.planVersion),
-    context.procedureId,
-    context.procedureVersion,
-    context.occurrenceId ?? "",
-  ].join("|");
-}
-
 export function procedureBindingContextsMatch(
   left: ProcedureBindingContext,
   right: ProcedureBindingContext,
 ): boolean {
-  return bindingContextKey(left) === bindingContextKey(right);
+  return (
+    left.organizationId === right.organizationId &&
+    left.siteId === right.siteId &&
+    left.userId === right.userId &&
+    left.planId === right.planId &&
+    left.planVersion === right.planVersion &&
+    left.procedureId === right.procedureId &&
+    left.procedureVersion === right.procedureVersion &&
+    (left.occurrenceId ?? "") === (right.occurrenceId ?? "")
+  );
 }
 
 export function isResumeWorthyDraft(draft: ProcedureRecordDraft): boolean {
-  return draft.result !== undefined || draft.note.trim().length > 0;
+  const empty = createEmptyProcedureRecordDraft();
+  return (
+    draft.result !== undefined ||
+    draft.note.trim().length > 0 ||
+    draft.performedAtLocal !== empty.performedAtLocal
+  );
 }
 
 export function isResumeWorthySnapshot(snapshot: ProcedureRecordFormSaveSnapshot): boolean {
