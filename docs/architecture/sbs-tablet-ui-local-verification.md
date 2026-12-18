@@ -9,7 +9,7 @@
 
 第 1〜4 節は、main `08a0314180df97cc0c9487529d448b19d7f55125` に対するローカル候補時点のスナップショットである。差分 10 ファイル、199 行追加、16 行削除、行番号、テスト件数、CI、Chromium 未到達は、その時点の記録であり、PR #716 の最新 Head の結果ではない。
 
-第 5 節は Head `410a0c4bf97d136bb976ac2a151da4f8db436189` 時点の P2 拠点ロックである。第 6 節が、その Head に P1-1 / P1-2 / P2-1 を加えたあとの検証結果である。最新のファイル数・テスト件数・合成ブラウザー結果は第 6 節を見る。
+第 5 節は Head `410a0c4bf97d136bb976ac2a151da4f8db436189` 時点の P2 拠点ロックである。第 6 節は Head `86758719f9c6b2e4952a6147be2240a69884fe29` 時点の P1-1 / P1-2 / P2-1 である。最新のファイル数・テスト件数・合成ブラウザー結果は第 7 節を見る。
 
 ローカル候補時点のメタデータ（第 1〜4 節と同じスナップショット。最新 Head ではない）:
 
@@ -144,3 +144,47 @@ Heft は所定の `prepare:b2-build-basis` で gitignore 対象の生成ファ�
 - 実機タブレット、端末再起動後の保持、本番権限、認知負荷軽減効果。
 - field-workflow-ui 以外の slice smoke。
 - GitHub CI のこのコミット結果。ローカル Heft / root test の成功を CI 成功とは扱わない。
+
+## 7. 新規 P2 三件（Draft PR #716・R2 PASS 後）
+
+更新前 Head：`86758719f9c6b2e4952a6147be2240a69884fe29`。この節を含むコミットが、その Head への fast-forward である。
+
+|項目|内容|
+|---|---|
+|P2-1|フォームを閉じたあとのセッション下書きは、Users 以外の主要ナビへ移っても破棄しない。保存契約と永続化境界は変えない。|
+|P2-2|デモの表示役割ラジオは、記録フォーム編集中の `siteSelectionLocked` で無効になる。|
+|P2-3|記録開始ブロックの案内は、手順画面を離れると消える。|
+|Ready / Merge / Deploy|HOLD 維持|
+
+根拠（この節を書いた時点）:
+
+- `spfx/src/shell/ux/AppShellChrome.tsx`：Users 以外へ移る effect から `discardAllUserSessionDrafts()` を外した。`DemoPresentationRoleEntry` に `disabled={siteSelectionLocked}`。`currentProcedureOpen` が false のとき `recordStartBlocked` を戻す。
+- `spfx/src/shell/ux/DemoPresentationRoleEntry.tsx`：ロック中は役割ラジオを disabled。
+- `spfx/src/shell/ux/AppShellChrome.procedure-surface-lock.test.tsx`：上記 3 件をマウントして検証する。
+
+### 7.1 実行結果
+
+|検証|結果|
+|---|---|
+|root `npm run lint`|PASS|
+|root `npm run format:check`|PASS|
+|root `npm run typecheck`|PASS|
+|root `npm test`|1,070 PASS、0 FAIL、0 skip|
+|SPFx ESLint（変更 3 ファイル、`.eslintrc.js`）|PASS、warning 0|
+|SPFx Heft test|79 スイート、611 PASS、0 FAIL|
+|既存 field-workflow-ui smoke|PASS。15 チェック。SharePoint / Graph リクエスト 0|
+|合成ブラウザー 1024×768 と 390×844|両方 PASS。各 28 チェック。SharePoint / Graph リクエスト 0|
+
+### 7.2 合成ブラウザー（両画面サイズ）
+
+第 6.2 節の受入は維持した。追加分は次のとおり。無警告の入力消失 0 件、誤復元 0 件、旧記録フォーム 0 件。
+
+|追加確認|1024×768|390×844|
+|---|---|---|
+|閉じた下書きを概要へ移して戻す|PASS。メモが残る|PASS|
+|編集中の表示役割ラジオ|PASS。現場職員のまま|PASS|
+|記録開始案内を手順から離れる|PASS。案内が消える|PASS|
+
+### 7.3 UNKNOWN
+
+第 6.3 節と同じ。組織違いのブラウザー操作、実機タブレット、端末再起動後の保持、本番権限、認知負荷軽減効果、他 slice smoke、このコミットの GitHub CI は未検証である。

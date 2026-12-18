@@ -13,6 +13,8 @@ export type DemoPresentationRoleEntryProps = Readonly<{
   visible: boolean;
   role: ShellPresentationRole;
   onRoleChange: (next: ShellPresentationRole) => void;
+  /** When true, radios stay on the current role (record surface open). */
+  disabled?: boolean;
 }>;
 
 /**
@@ -23,6 +25,7 @@ export const DemoPresentationRoleEntry: React.FC<DemoPresentationRoleEntryProps>
   visible,
   role,
   onRoleChange,
+  disabled = false,
 }) => {
   if (!visible) {
     return null;
@@ -32,7 +35,9 @@ export const DemoPresentationRoleEntry: React.FC<DemoPresentationRoleEntryProps>
     <fieldset
       className={`${styles.demoRoleEntry} ${vp1Styles.demoSettingsRole}`}
       data-shell-ux="demo-presentation-role-entry"
+      data-shell-ux-demo-role-locked={disabled ? "true" : "false"}
       data-vp1-demo-settings="role"
+      disabled={disabled}
     >
       <legend className={styles.demoRoleEntryLegend}>{VP1_DEMO_ROLE_LEGEND}</legend>
       <p className={styles.demoRoleEntryHint} data-shell-ux="demo-presentation-role-hint">
@@ -50,8 +55,11 @@ export const DemoPresentationRoleEntry: React.FC<DemoPresentationRoleEntryProps>
               name="shell-ux-demo-presentation-role"
               value={value}
               checked={role === value}
+              disabled={disabled}
               onChange={() => {
-                onRoleChange(value);
+                if (!disabled) {
+                  onRoleChange(value);
+                }
               }}
               data-shell-ux="demo-presentation-role-option"
               data-shell-ux-demo-role={value}

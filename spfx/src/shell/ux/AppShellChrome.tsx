@@ -99,7 +99,6 @@ import {
   rememberUsersFocusOrigin,
   rememberUserSessionSaveState,
   rememberUserSessionDraft,
-  discardAllUserSessionDrafts,
   draftContextMatchesDisplaySite,
   forgetUserSessionDraft,
   procedureBindingContextsMatch,
@@ -279,6 +278,11 @@ export const AppShellChrome: React.FC<AppShellChromeProps> = (props) => {
     {},
   );
   const [recordStartBlocked, setRecordStartBlocked] = React.useState(false);
+  React.useLayoutEffect(() => {
+    if (!currentProcedureOpen) {
+      setRecordStartBlocked(false);
+    }
+  }, [currentProcedureOpen]);
   const [reviewDuePreviewOpen, setReviewDuePreviewOpen] = React.useState(false);
   const [reviewFromSupportPlan, setReviewFromSupportPlan] = React.useState(false);
   const [nextVersionConceptFromReview, setNextVersionConceptFromReview] = React.useState(false);
@@ -547,9 +551,7 @@ export const AppShellChrome: React.FC<AppShellChromeProps> = (props) => {
       if (Object.keys(sessionSaveStateByUserId).length > 0) {
         setSessionSaveStateByUserId({});
       }
-      if (Object.keys(sessionDraftByUserId).length > 0) {
-        setSessionDraftByUserId(discardAllUserSessionDrafts());
-      }
+      // Session drafts stay in memory across primary navigation. Resume remains site-gated.
       if (occurrenceFlowFromOverview) {
         setOccurrenceFlowFromOverview(false);
       }
@@ -592,7 +594,6 @@ export const AppShellChrome: React.FC<AppShellChromeProps> = (props) => {
     abcObservationOpen,
     procedureFlowSaveState,
     sessionSaveStateByUserId,
-    sessionDraftByUserId,
     reviewDuePreviewOpen,
     reviewFromSupportPlan,
     occurrenceFlowFromOverview,
@@ -776,6 +777,7 @@ export const AppShellChrome: React.FC<AppShellChromeProps> = (props) => {
     setReviewFromSupportPlan(false);
     setNextVersionConceptFromReview(false);
     setDestination(next);
+    setRecordStartBlocked(false);
     if (onSelectedDestinationChange) {
       onSelectedDestinationChange(next);
     }
@@ -994,6 +996,7 @@ export const AppShellChrome: React.FC<AppShellChromeProps> = (props) => {
       return;
     }
     shouldFocusDestinationRef.current = true;
+    setRecordStartBlocked(false);
     setSupportPlanPreviewOpen(false);
     setCurrentProcedureOpen(false);
     setProcedureCorrectionOpen(false);
@@ -1498,8 +1501,9 @@ export const AppShellChrome: React.FC<AppShellChromeProps> = (props) => {
                 <DemoPresentationRoleEntry
                   visible={demoMode}
                   role={activePresentationRole}
+                  disabled={siteSelectionLocked}
                   onRoleChange={(next) => {
-                    if (interactionPaused) {
+                    if (interactionPaused || siteSelectionLocked) {
                       return;
                     }
                     setActivePresentationRole(next);

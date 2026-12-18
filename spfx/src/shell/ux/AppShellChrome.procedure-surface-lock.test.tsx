@@ -168,9 +168,49 @@ describe("AppShellChrome procedure surface lock", () => {
     expect(container.querySelector('[data-field-workflow="current-procedure"]')).not.toBeNull();
 
     click('[data-field-workflow="current-procedure-back"]');
+    expect(container.querySelector('[data-shell-ux="record-start-blocked"]')).toBeNull();
+    expect(container.querySelector('[data-field-workflow="current-procedure"]')).toBeNull();
     click('[data-shell-ux="site-option-SITE-ISG"]');
     openRecordForm();
     expect(container.querySelector('[data-shell-ux="record-start-blocked"]')).toBeNull();
     expect(noteValue()).toBe(NOTE);
+  });
+
+  it("keeps a closed-form draft across primary navigation away from users", () => {
+    renderChrome();
+    openRecordForm();
+    changeControl('[data-field-workflow="procedure-record-note"]', NOTE);
+    click('[data-field-workflow="procedure-record-back"]');
+    click('[data-shell-ux-nav="overview"]');
+    expect(
+      container
+        .querySelector('[data-shell-ux="app-shell-chrome"]')
+        ?.getAttribute("data-shell-ux-destination"),
+    ).toBe("overview");
+    click('[data-shell-ux-nav="users"]');
+    openRecordForm();
+    expect(noteValue()).toBe(NOTE);
+  });
+
+  it("locks the demo presentation role while the record form is open", () => {
+    renderChrome();
+    openRecordForm();
+    const planner = container.querySelector<HTMLInputElement>(
+      '[data-shell-ux-demo-role="PLANNER"]',
+    );
+    expect(
+      container
+        .querySelector('[data-shell-ux="demo-presentation-role-entry"]')
+        ?.getAttribute("data-shell-ux-demo-role-locked"),
+    ).toBe("true");
+    expect(planner?.disabled).toBe(true);
+    act(() => {
+      planner?.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(
+      container
+        .querySelector('[data-shell-ux="app-shell-chrome"]')
+        ?.getAttribute("data-shell-ux-presentation-role"),
+    ).toBe("FIELD_STAFF");
   });
 });
