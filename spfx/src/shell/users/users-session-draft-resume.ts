@@ -80,15 +80,18 @@ export function rememberUserSessionDraft(
   if (!draftContextMatchesDisplaySite(snapshot.context, displaySiteId)) {
     return prev;
   }
+  const existing = prev[userId];
+  if (existing && !procedureBindingContextsMatch(existing.context, snapshot.context)) {
+    return prev;
+  }
   if (!isResumeWorthySnapshot(snapshot)) {
-    if (prev[userId] === undefined) {
+    if (existing === undefined) {
       return prev;
     }
     const next = { ...prev };
     delete next[userId];
     return next;
   }
-  const existing = prev[userId];
   if (
     existing &&
     existing.saveState === snapshot.saveState &&

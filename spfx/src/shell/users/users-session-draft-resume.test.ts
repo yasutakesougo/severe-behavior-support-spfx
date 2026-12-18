@@ -142,6 +142,31 @@ describe("FIELD-STAFF-MULTI-USER-UX-POLISH-1 Unit 6 per-user draft resume", () =
     ).toBe(true);
   });
 
+  it("does not delete or replace a draft whose binding context differs", () => {
+    const entered = snapshot({
+      saveState: "unsaved",
+      result: "PERFORMED_AS_PLANNED",
+      note: "磯子",
+    });
+    const stored = rememberUserSessionDraft({}, CONTEXT_A.userId, entered, "SITE-ISG");
+    const otherContext = { ...CONTEXT_A, siteId: "SITE-HOM" };
+    const emptyOther = {
+      ...snapshot({ saveState: "unsaved" }),
+      context: otherContext,
+    };
+    const worthyOther = {
+      ...snapshot({ saveState: "unsaved", result: "NOT_PERFORMED", note: "本牧" }),
+      context: otherContext,
+    };
+    expect(rememberUserSessionDraft(stored, CONTEXT_A.userId, emptyOther, "SITE-HOM")).toEqual(
+      stored,
+    );
+    expect(rememberUserSessionDraft(stored, CONTEXT_A.userId, worthyOther, "SITE-HOM")).toEqual(
+      stored,
+    );
+    expect(snapshotForUser(stored, CONTEXT_A.userId)?.draft.note).toBe("磯子");
+  });
+
   it("resumes save_failed and save_outcome_unknown without collapsing 5-state", () => {
     const failed = snapshot({
       saveState: "save_failed",
