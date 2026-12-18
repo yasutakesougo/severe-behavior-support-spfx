@@ -32,9 +32,7 @@ describe("SiteSelector display lock", () => {
     });
     const root = container.querySelector('[data-shell-ux="site-selector"]');
     expect(root?.getAttribute("data-shell-ux-site-selector-locked")).toBe("true");
-    const hom = container.querySelector<HTMLInputElement>(
-      '[data-shell-ux="site-option-SITE-HOM"]',
-    );
+    const hom = container.querySelector<HTMLInputElement>('[data-shell-ux="site-option-SITE-HOM"]');
     expect(hom?.disabled).toBe(true);
     act(() => {
       hom?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
