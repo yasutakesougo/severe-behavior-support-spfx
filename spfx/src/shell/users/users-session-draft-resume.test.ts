@@ -11,6 +11,7 @@ import {
 import { resolveUsersListRestoreTarget } from "./users-list-restore";
 import {
   discardAllUserSessionDrafts,
+  draftContextMatchesDisplaySite,
   forgetUserSessionDraft,
   isResumeWorthySnapshot,
   rememberUserSessionDraft,
@@ -113,6 +114,32 @@ describe("FIELD-STAFF-MULTI-USER-UX-POLISH-1 Unit 6 per-user draft resume", () =
           .resumed,
       ).toBe(false);
     }
+  });
+
+  it("gates remember/resume on the active display site without discarding cross-site drafts", () => {
+    const entered = snapshot({ saveState: "unsaved", result: "PERFORMED_AS_PLANNED" });
+    expect(draftContextMatchesDisplaySite(CONTEXT_A, "SITE-ISG")).toBe(true);
+    expect(draftContextMatchesDisplaySite(CONTEXT_A, "SITE-HOM")).toBe(false);
+    expect(draftContextMatchesDisplaySite(CONTEXT_A, "unselected")).toBe(false);
+    expect(rememberUserSessionDraft({}, CONTEXT_A.userId, entered, "SITE-HOM")).toEqual({});
+    const stored = rememberUserSessionDraft({}, CONTEXT_A.userId, entered, "SITE-ISG");
+    expect(snapshotForUser(stored, CONTEXT_A.userId)).toEqual(entered);
+    expect(
+      resolveProcedureRecordResume({
+        authorized: true,
+        snapshot: entered,
+        currentContext: CONTEXT_A,
+        displaySiteId: "SITE-HOM",
+      }).resumed,
+    ).toBe(false);
+    expect(
+      resolveProcedureRecordResume({
+        authorized: true,
+        snapshot: entered,
+        currentContext: CONTEXT_A,
+        displaySiteId: "SITE-ISG",
+      }).resumed,
+    ).toBe(true);
   });
 
   it("resumes save_failed and save_outcome_unknown without collapsing 5-state", () => {

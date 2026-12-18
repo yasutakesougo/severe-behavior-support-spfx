@@ -64,3 +64,16 @@ SPFx の初回実行は生成済み B2 build basis がないため失敗。
 
 既存の作業リポジトリは変更していない。Git commit、push、PR 作成、merge、deploy、SharePoint 接続、現場データ・個人情報取得、外部投稿は行っていない。
 この成果物はローカル候補の引き継ぎ用であり、正式リリースや実環境の適合を示すものではない。
+
+## 5. P2 追加修正（Draft PR #716・2026-12-18）
+
+独立検証で再現した「拠点表示切替後も旧記録フォームが残る」への限定修正。
+
+|項目|内容|
+|---|---|
+|編集中の拠点切替|記録フォーム／訂正／取消／保存中は表示専用セレクターを lock|
+|切替時のフォーム|許可された切替では手順・記録 chrome を閉じ、旧フォームを残さない|
+|下書き|切替時に無警告で破棄しない。表示拠点と binding の不一致は remember／resume 拒否|
+|Ready / Merge / Deploy|HOLD 維持|
+
+変更ファイル例: `AppShellChrome.tsx`、`SiteSelector.tsx`、`site-selection-lock.ts`、`users-session-draft-resume.ts` および対応テスト。

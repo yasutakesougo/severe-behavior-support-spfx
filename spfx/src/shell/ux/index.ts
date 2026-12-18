@@ -312,6 +312,7 @@ export {
   type ShellSiteSelection,
 } from "./site-selection";
 export { SiteSelector, type SiteSelectorProps } from "./SiteSelector";
+export { isShellSiteSelectionLocked } from "./site-selection-lock";
 export { SiteUnselectedStop } from "./SiteUnselectedStop";
 export { StatusPanel, type StatusPanelProps } from "./StatusPanel";
 export {

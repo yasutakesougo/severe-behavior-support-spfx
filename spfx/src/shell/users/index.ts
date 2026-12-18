@@ -71,6 +71,7 @@ export {
 } from "./users-list-restore";
 export {
   discardAllUserSessionDrafts,
+  draftContextMatchesDisplaySite,
   forgetUserSessionDraft,
   isResumeWorthyDraft,
   isResumeWorthySnapshot,

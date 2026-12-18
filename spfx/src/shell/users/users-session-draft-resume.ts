@@ -31,6 +31,24 @@ export function procedureBindingContextsMatch(
   );
 }
 
+/**
+ * Display-site gate for session draft remember/resume.
+ * Concrete site must match; unselected refuses restore (fail-closed).
+ * Omit displaySiteId to skip this gate.
+ */
+export function draftContextMatchesDisplaySite(
+  context: ProcedureBindingContext,
+  displaySiteId: string | undefined,
+): boolean {
+  if (displaySiteId === undefined) {
+    return true;
+  }
+  if (displaySiteId === "unselected") {
+    return false;
+  }
+  return context.siteId === displaySiteId;
+}
+
 export function isResumeWorthyDraft(draft: ProcedureRecordDraft): boolean {
   const empty = createEmptyProcedureRecordDraft();
   return (
@@ -51,11 +69,15 @@ export function rememberUserSessionDraft(
   prev: UsersSessionDraftByUserId,
   userId: string | undefined,
   snapshot: ProcedureRecordFormSaveSnapshot,
+  displaySiteId?: string,
 ): UsersSessionDraftByUserId {
   if (!userId) {
     return prev;
   }
   if (snapshot.context.userId !== userId) {
+    return prev;
+  }
+  if (!draftContextMatchesDisplaySite(snapshot.context, displaySiteId)) {
     return prev;
   }
   if (!isResumeWorthySnapshot(snapshot)) {
@@ -116,6 +138,8 @@ export function resolveProcedureRecordResume(input: {
   authorized: boolean;
   snapshot: ProcedureRecordFormSaveSnapshot | undefined;
   currentContext: ProcedureBindingContext;
+  /** Active display-only site selection; refuses restore when mismatched. */
+  displaySiteId?: string;
 }): ProcedureRecordResume {
   const empty: ProcedureRecordResume = {
     resumed: false,
@@ -123,6 +147,12 @@ export function resolveProcedureRecordResume(input: {
     saveState: "unsaved",
   };
   if (!input.authorized || !input.snapshot) {
+    return empty;
+  }
+  if (!draftContextMatchesDisplaySite(input.currentContext, input.displaySiteId)) {
+    return empty;
+  }
+  if (!draftContextMatchesDisplaySite(input.snapshot.context, input.displaySiteId)) {
     return empty;
   }
   if (!procedureBindingContextsMatch(input.snapshot.context, input.currentContext)) {

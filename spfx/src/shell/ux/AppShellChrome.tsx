@@ -149,6 +149,7 @@ import {
   type ShellSiteOption,
   type ShellSiteSelection,
 } from "./site-selection";
+import { isShellSiteSelectionLocked } from "./site-selection-lock";
 import {
   isShellPrimaryNavigationEnabled,
   SHELL_PRIMARY_NAV_ITEMS,
@@ -455,8 +456,19 @@ export const AppShellChrome: React.FC<AppShellChromeProps> = (props) => {
 
   React.useEffect(() => {
     setSelection(siteSelection);
+    // Close procedure chrome so a prior site's form cannot remain mounted.
+    // Keep session drafts; restore stays site-gated (do not silently wipe input).
+    setSupportPlanPreviewOpen(false);
+    setCurrentProcedureOpen(false);
+    setProcedureCorrectionOpen(false);
+    setProcedureCancellationOpen(false);
+    setProcedureRecordFormOpen(false);
+    setAbcObservationOpen(false);
+    setProcedureFlowSaveState(undefined);
+    setOccurrenceFlowFromOverview(false);
+    setSelectedOccurrenceId(undefined);
+    setSelectedUserDetailId(undefined);
     setSessionSaveStateByUserId({});
-    setSessionDraftByUserId(discardAllUserSessionDrafts());
     discardUsersListRestoreState();
   }, [siteSelection]);
 
@@ -607,12 +619,36 @@ export const AppShellChrome: React.FC<AppShellChromeProps> = (props) => {
   ]);
 
   const interactionPaused = isSavingInteractionPaused(effectiveSaveState);
+  /** Block display-site changes while a record mutation surface is open or saving. */
+  const siteSelectionLocked = isShellSiteSelectionLocked({
+    interactionPaused,
+    procedureRecordFormOpen,
+    procedureCorrectionOpen,
+    procedureCancellationOpen,
+  });
+
+  const closeProcedureChromeForSiteChange = (): void => {
+    setSupportPlanPreviewOpen(false);
+    setCurrentProcedureOpen(false);
+    setProcedureCorrectionOpen(false);
+    setProcedureCancellationOpen(false);
+    setProcedureRecordFormOpen(false);
+    setAbcObservationOpen(false);
+    setProcedureFlowSaveState(undefined);
+    setOccurrenceFlowFromOverview(false);
+    setSelectedOccurrenceId(undefined);
+    setSelectedUserDetailId(undefined);
+    setSessionSaveStateByUserId({});
+    discardUsersListRestoreState();
+  };
 
   const handleSelectionChange = (next: ShellSiteSelection): void => {
+    if (siteSelectionLocked || next === selection) {
+      return;
+    }
     setSelection(next);
-    setSessionSaveStateByUserId({});
-    setSessionDraftByUserId(discardAllUserSessionDrafts());
-    discardUsersListRestoreState();
+    // Keep session drafts across display-site changes; resume refuses mismatched site.
+    closeProcedureChromeForSiteChange();
     if (onSiteSelectionChange) {
       onSiteSelectionChange(next);
     }
@@ -630,7 +666,7 @@ export const AppShellChrome: React.FC<AppShellChromeProps> = (props) => {
       return;
     }
     setSessionDraftByUserId((prev) =>
-      rememberUserSessionDraft(prev, selectedUserDetailId, snapshot),
+      rememberUserSessionDraft(prev, selectedUserDetailId, snapshot, selection),
     );
   };
 
@@ -1012,6 +1048,7 @@ export const AppShellChrome: React.FC<AppShellChromeProps> = (props) => {
         authorized: FIELD_STAFF_MULTI_USER_UX_POLISH_1_SLICE.perUserDraftResumeAuthorized,
         snapshot: snapshotForUser(sessionDraftByUserId, selectedUserDetailId),
         currentContext: selectedCurrentProcedure.context,
+        displaySiteId: selection,
       })
     : undefined;
   const procedureCorrectionPresentation =
@@ -1397,6 +1434,7 @@ export const AppShellChrome: React.FC<AppShellChromeProps> = (props) => {
                   selection={selection}
                   options={siteOptions}
                   onSelectionChange={handleSelectionChange}
+                  disabled={siteSelectionLocked}
                 />
                 <DemoPresentationRoleEntry
                   visible={demoMode}
