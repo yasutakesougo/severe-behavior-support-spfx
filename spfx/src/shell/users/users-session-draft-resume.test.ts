@@ -11,6 +11,7 @@ import {
 import { resolveUsersListRestoreTarget } from "./users-list-restore";
 import {
   discardAllUserSessionDrafts,
+  draftContextMatchesDisplaySite,
   forgetUserSessionDraft,
   isResumeWorthySnapshot,
   rememberUserSessionDraft,
@@ -85,6 +86,85 @@ describe("FIELD-STAFF-MULTI-USER-UX-POLISH-1 Unit 6 per-user draft resume", () =
       draft: entered.draft,
       saveState: "unsaved",
     });
+  });
+
+  it("restores a time-only edit, including clearing the default timestamp", () => {
+    const empty = snapshot({ saveState: "unsaved" });
+    for (const performedAtLocal of ["2026-08-13T15:20", ""]) {
+      const edited = { ...empty, draft: { ...empty.draft, performedAtLocal } };
+      const stored = rememberUserSessionDraft({}, CONTEXT_A.userId, edited);
+      expect(
+        resolveProcedureRecordResume({
+          authorized: true,
+          snapshot: snapshotForUser(stored, CONTEXT_A.userId),
+          currentContext: CONTEXT_A,
+        }),
+      ).toEqual({ resumed: true, draft: edited.draft, saveState: "unsaved" });
+    }
+  });
+
+  it("does not restore when organization or site differs", () => {
+    const entered = snapshot({ saveState: "unsaved", result: "PERFORMED_AS_PLANNED" });
+    for (const currentContext of [
+      { ...CONTEXT_A, organizationId: "synthetic-other-org" },
+      { ...CONTEXT_A, siteId: "SITE-HOM" },
+    ]) {
+      expect(
+        resolveProcedureRecordResume({ authorized: true, snapshot: entered, currentContext })
+          .resumed,
+      ).toBe(false);
+    }
+  });
+
+  it("gates remember/resume on the active display site without discarding cross-site drafts", () => {
+    const entered = snapshot({ saveState: "unsaved", result: "PERFORMED_AS_PLANNED" });
+    expect(draftContextMatchesDisplaySite(CONTEXT_A, "SITE-ISG")).toBe(true);
+    expect(draftContextMatchesDisplaySite(CONTEXT_A, "SITE-HOM")).toBe(false);
+    expect(draftContextMatchesDisplaySite(CONTEXT_A, "unselected")).toBe(false);
+    expect(rememberUserSessionDraft({}, CONTEXT_A.userId, entered, "SITE-HOM")).toEqual({});
+    const stored = rememberUserSessionDraft({}, CONTEXT_A.userId, entered, "SITE-ISG");
+    expect(snapshotForUser(stored, CONTEXT_A.userId)).toEqual(entered);
+    expect(
+      resolveProcedureRecordResume({
+        authorized: true,
+        snapshot: entered,
+        currentContext: CONTEXT_A,
+        displaySiteId: "SITE-HOM",
+      }).resumed,
+    ).toBe(false);
+    expect(
+      resolveProcedureRecordResume({
+        authorized: true,
+        snapshot: entered,
+        currentContext: CONTEXT_A,
+        displaySiteId: "SITE-ISG",
+      }).resumed,
+    ).toBe(true);
+  });
+
+  it("does not delete or replace a draft whose binding context differs", () => {
+    const entered = snapshot({
+      saveState: "unsaved",
+      result: "PERFORMED_AS_PLANNED",
+      note: "磯子",
+    });
+    const stored = rememberUserSessionDraft({}, CONTEXT_A.userId, entered, "SITE-ISG");
+    const otherContext = { ...CONTEXT_A, siteId: "SITE-HOM" };
+    const emptyOther = {
+      ...snapshot({ saveState: "unsaved" }),
+      context: otherContext,
+    };
+    const worthyOther = {
+      ...snapshot({ saveState: "unsaved", result: "NOT_PERFORMED", note: "本牧" }),
+      context: otherContext,
+    };
+    expect(rememberUserSessionDraft(stored, CONTEXT_A.userId, emptyOther, "SITE-HOM")).toEqual(
+      stored,
+    );
+    expect(rememberUserSessionDraft(stored, CONTEXT_A.userId, worthyOther, "SITE-HOM")).toEqual(
+      stored,
+    );
+    expect(snapshotForUser(stored, CONTEXT_A.userId)?.draft.note).toBe("磯子");
   });
 
   it("resumes save_failed and save_outcome_unknown without collapsing 5-state", () => {

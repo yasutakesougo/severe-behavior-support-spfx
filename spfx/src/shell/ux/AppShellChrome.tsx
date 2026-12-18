@@ -99,8 +99,9 @@ import {
   rememberUsersFocusOrigin,
   rememberUserSessionSaveState,
   rememberUserSessionDraft,
-  discardAllUserSessionDrafts,
+  draftContextMatchesDisplaySite,
   forgetUserSessionDraft,
+  procedureBindingContextsMatch,
   resolveProcedureRecordResume,
   snapshotForUser,
   shouldRetainUsersListRestore,
@@ -149,6 +150,11 @@ import {
   type ShellSiteOption,
   type ShellSiteSelection,
 } from "./site-selection";
+import {
+  isShellSiteSelectionLocked,
+  PROCEDURE_SURFACE_NAV_LOCK_NOTE,
+  RECORD_START_CONTEXT_MISMATCH_NOTE,
+} from "./site-selection-lock";
 import {
   isShellPrimaryNavigationEnabled,
   SHELL_PRIMARY_NAV_ITEMS,
@@ -271,6 +277,12 @@ export const AppShellChrome: React.FC<AppShellChromeProps> = (props) => {
   const [sessionDraftByUserId, setSessionDraftByUserId] = React.useState<UsersSessionDraftByUserId>(
     {},
   );
+  const [recordStartBlocked, setRecordStartBlocked] = React.useState(false);
+  React.useLayoutEffect(() => {
+    if (!currentProcedureOpen) {
+      setRecordStartBlocked(false);
+    }
+  }, [currentProcedureOpen]);
   const [reviewDuePreviewOpen, setReviewDuePreviewOpen] = React.useState(false);
   const [reviewFromSupportPlan, setReviewFromSupportPlan] = React.useState(false);
   const [nextVersionConceptFromReview, setNextVersionConceptFromReview] = React.useState(false);
@@ -455,18 +467,57 @@ export const AppShellChrome: React.FC<AppShellChromeProps> = (props) => {
 
   React.useEffect(() => {
     setSelection(siteSelection);
+    // Close procedure chrome so a prior site's form cannot remain mounted.
+    // Keep session drafts; restore stays site-gated (do not silently wipe input).
+    setSupportPlanPreviewOpen(false);
+    setCurrentProcedureOpen(false);
+    setProcedureCorrectionOpen(false);
+    setProcedureCancellationOpen(false);
+    setProcedureRecordFormOpen(false);
+    setAbcObservationOpen(false);
+    setProcedureFlowSaveState(undefined);
+    setOccurrenceFlowFromOverview(false);
+    setSelectedOccurrenceId(undefined);
+    setSelectedUserDetailId(undefined);
     setSessionSaveStateByUserId({});
-    setSessionDraftByUserId(discardAllUserSessionDrafts());
     discardUsersListRestoreState();
   }, [siteSelection]);
 
   React.useEffect(() => {
-    if (selectedDestinationProp !== undefined) {
-      setDestination(selectedDestinationProp);
+    if (selectedDestinationProp === undefined) {
+      return;
     }
-  }, [selectedDestinationProp]);
+    if (
+      isShellSiteSelectionLocked({
+        interactionPaused: isSavingInteractionPaused(procedureFlowSaveState ?? saveState),
+        procedureRecordFormOpen,
+        procedureCorrectionOpen,
+        procedureCancellationOpen,
+      })
+    ) {
+      return;
+    }
+    setDestination(selectedDestinationProp);
+  }, [
+    selectedDestinationProp,
+    procedureFlowSaveState,
+    saveState,
+    procedureRecordFormOpen,
+    procedureCorrectionOpen,
+    procedureCancellationOpen,
+  ]);
 
   React.useEffect(() => {
+    if (
+      isShellSiteSelectionLocked({
+        interactionPaused: isSavingInteractionPaused(procedureFlowSaveState ?? saveState),
+        procedureRecordFormOpen,
+        procedureCorrectionOpen,
+        procedureCancellationOpen,
+      })
+    ) {
+      return;
+    }
     const retainFieldStaffSufficientHost =
       fieldStaffAdapterActive &&
       (fieldStaffTaskDestination === "D-PROCEDURE" ||
@@ -500,9 +551,7 @@ export const AppShellChrome: React.FC<AppShellChromeProps> = (props) => {
       if (Object.keys(sessionSaveStateByUserId).length > 0) {
         setSessionSaveStateByUserId({});
       }
-      if (Object.keys(sessionDraftByUserId).length > 0) {
-        setSessionDraftByUserId(discardAllUserSessionDrafts());
-      }
+      // Session drafts stay in memory across primary navigation. Resume remains site-gated.
       if (occurrenceFlowFromOverview) {
         setOccurrenceFlowFromOverview(false);
       }
@@ -545,7 +594,6 @@ export const AppShellChrome: React.FC<AppShellChromeProps> = (props) => {
     abcObservationOpen,
     procedureFlowSaveState,
     sessionSaveStateByUserId,
-    sessionDraftByUserId,
     reviewDuePreviewOpen,
     reviewFromSupportPlan,
     occurrenceFlowFromOverview,
@@ -553,6 +601,7 @@ export const AppShellChrome: React.FC<AppShellChromeProps> = (props) => {
     usersFocusOriginUserId,
     restoreUsersList,
     nextVersionConceptFromReview,
+    saveState,
     fieldStaffAdapterActive,
     fieldStaffTaskDestination,
     plannerProductHostActive,
@@ -607,12 +656,37 @@ export const AppShellChrome: React.FC<AppShellChromeProps> = (props) => {
   ]);
 
   const interactionPaused = isSavingInteractionPaused(effectiveSaveState);
+  /** Block display-site changes while a record mutation surface is open or saving. */
+  const siteSelectionLocked = isShellSiteSelectionLocked({
+    interactionPaused,
+    procedureRecordFormOpen,
+    procedureCorrectionOpen,
+    procedureCancellationOpen,
+  });
+
+  const closeProcedureChromeForSiteChange = (): void => {
+    setSupportPlanPreviewOpen(false);
+    setCurrentProcedureOpen(false);
+    setProcedureCorrectionOpen(false);
+    setProcedureCancellationOpen(false);
+    setProcedureRecordFormOpen(false);
+    setAbcObservationOpen(false);
+    setProcedureFlowSaveState(undefined);
+    setOccurrenceFlowFromOverview(false);
+    setSelectedOccurrenceId(undefined);
+    setSelectedUserDetailId(undefined);
+    setSessionSaveStateByUserId({});
+    discardUsersListRestoreState();
+  };
 
   const handleSelectionChange = (next: ShellSiteSelection): void => {
+    if (siteSelectionLocked || next === selection) {
+      return;
+    }
+    setRecordStartBlocked(false);
     setSelection(next);
-    setSessionSaveStateByUserId({});
-    setSessionDraftByUserId(discardAllUserSessionDrafts());
-    discardUsersListRestoreState();
+    // Keep session drafts across display-site changes; resume refuses mismatched site.
+    closeProcedureChromeForSiteChange();
     if (onSiteSelectionChange) {
       onSiteSelectionChange(next);
     }
@@ -630,11 +704,14 @@ export const AppShellChrome: React.FC<AppShellChromeProps> = (props) => {
       return;
     }
     setSessionDraftByUserId((prev) =>
-      rememberUserSessionDraft(prev, selectedUserDetailId, snapshot),
+      rememberUserSessionDraft(prev, selectedUserDetailId, snapshot, selection),
     );
   };
 
   const handleDestinationChange = (next: ShellPrimaryNavigationId): void => {
+    if (siteSelectionLocked) {
+      return;
+    }
     if (interactionPaused) {
       return;
     }
@@ -700,6 +777,7 @@ export const AppShellChrome: React.FC<AppShellChromeProps> = (props) => {
     setReviewFromSupportPlan(false);
     setNextVersionConceptFromReview(false);
     setDestination(next);
+    setRecordStartBlocked(false);
     if (onSelectedDestinationChange) {
       onSelectedDestinationChange(next);
     }
@@ -918,6 +996,7 @@ export const AppShellChrome: React.FC<AppShellChromeProps> = (props) => {
       return;
     }
     shouldFocusDestinationRef.current = true;
+    setRecordStartBlocked(false);
     setSupportPlanPreviewOpen(false);
     setCurrentProcedureOpen(false);
     setProcedureCorrectionOpen(false);
@@ -1012,6 +1091,7 @@ export const AppShellChrome: React.FC<AppShellChromeProps> = (props) => {
         authorized: FIELD_STAFF_MULTI_USER_UX_POLISH_1_SLICE.perUserDraftResumeAuthorized,
         snapshot: snapshotForUser(sessionDraftByUserId, selectedUserDetailId),
         currentContext: selectedCurrentProcedure.context,
+        displaySiteId: selection,
       })
     : undefined;
   const procedureCorrectionPresentation =
@@ -1052,18 +1132,35 @@ export const AppShellChrome: React.FC<AppShellChromeProps> = (props) => {
         selectedUserDetailId,
         presentation: selectedCurrentProcedure,
       }) ||
-      selectedCurrentProcedure?.lookupStatus === "UNRESOLVED"
+      selectedCurrentProcedure?.lookupStatus === "UNRESOLVED" ||
+      !selectedCurrentProcedure
     ) {
       return;
     }
+    const procedureContext = selectedCurrentProcedure.context;
+    const storedDraft = snapshotForUser(sessionDraftByUserId, selectedUserDetailId);
+    const displayMatchesProcedure = draftContextMatchesDisplaySite(procedureContext, selection);
+    const storedMatchesProcedure =
+      storedDraft === undefined ||
+      procedureBindingContextsMatch(storedDraft.context, procedureContext);
+    const storedMatchesDisplay =
+      storedDraft === undefined || draftContextMatchesDisplaySite(storedDraft.context, selection);
+    if (!displayMatchesProcedure || !storedMatchesProcedure || !storedMatchesDisplay) {
+      setRecordStartBlocked(true);
+      return;
+    }
     shouldFocusDestinationRef.current = true;
+    setRecordStartBlocked(false);
     setProcedureCorrectionOpen(false);
     setProcedureCancellationOpen(false);
     if (
       FIELD_STAFF_MULTI_USER_UX_POLISH_1_SLICE.perUserDraftResumeAuthorized &&
-      snapshotForUser(sessionDraftByUserId, selectedUserDetailId) &&
+      storedDraft &&
       procedureRecordResume &&
-      !procedureRecordResume.resumed
+      !procedureRecordResume.resumed &&
+      procedureBindingContextsMatch(storedDraft.context, procedureContext) &&
+      draftContextMatchesDisplaySite(storedDraft.context, selection) &&
+      draftContextMatchesDisplaySite(procedureContext, selection)
     ) {
       setSessionDraftByUserId((prev) => forgetUserSessionDraft(prev, selectedUserDetailId));
     }
@@ -1261,7 +1358,9 @@ export const AppShellChrome: React.FC<AppShellChromeProps> = (props) => {
   const showPartialRetrieval =
     !unauthenticated && !siteBlocked && isPartialRetrievalViewMode(viewMode);
   const showReadyRegion = !unauthenticated && !siteBlocked && viewMode === "ready";
-  const navDisabled = !isShellPrimaryNavigationEnabled(viewMode, selection) || interactionPaused;
+  const navDisabled = !isShellPrimaryNavigationEnabled(viewMode, selection) || siteSelectionLocked;
+  const procedureSurfaceOpen =
+    procedureRecordFormOpen || procedureCorrectionOpen || procedureCancellationOpen;
   const plannerMonitoringResult = React.useMemo(
     () => buildDemoMonitoringForVersion(supportPlanPresentation.currentVersion),
     [supportPlanPresentation.currentVersion],
@@ -1397,12 +1496,14 @@ export const AppShellChrome: React.FC<AppShellChromeProps> = (props) => {
                   selection={selection}
                   options={siteOptions}
                   onSelectionChange={handleSelectionChange}
+                  disabled={siteSelectionLocked}
                 />
                 <DemoPresentationRoleEntry
                   visible={demoMode}
                   role={activePresentationRole}
+                  disabled={siteSelectionLocked}
                   onRoleChange={(next) => {
-                    if (interactionPaused) {
+                    if (interactionPaused || siteSelectionLocked) {
                       return;
                     }
                     setActivePresentationRole(next);
@@ -1435,6 +1536,7 @@ export const AppShellChrome: React.FC<AppShellChromeProps> = (props) => {
             className={styles.shellNav}
             aria-label="シェル主要ナビゲーション"
             data-shell-ux="primary-navigation"
+            data-shell-ux-primary-navigation-locked={siteSelectionLocked ? "true" : "false"}
           >
             {SHELL_PRIMARY_NAV_ITEMS.map((item) => {
               const selected = item.id === destination;
@@ -1464,6 +1566,25 @@ export const AppShellChrome: React.FC<AppShellChromeProps> = (props) => {
             })}
           </nav>
         )}
+
+        {procedureSurfaceOpen ? (
+          <p
+            className={styles.savingInteractionPauseNote}
+            role="status"
+            data-shell-ux="primary-navigation-lock-reason"
+          >
+            {PROCEDURE_SURFACE_NAV_LOCK_NOTE}
+          </p>
+        ) : null}
+        {recordStartBlocked ? (
+          <p
+            className={styles.savingInteractionPauseNote}
+            role="status"
+            data-shell-ux="record-start-blocked"
+          >
+            {RECORD_START_CONTEXT_MISMATCH_NOTE}
+          </p>
+        ) : null}
 
         <main id="shell-ux-main" className={styles.shellMain} tabIndex={-1}>
           {unauthenticated ? (

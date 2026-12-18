@@ -33,6 +33,8 @@ export type CurrentProcedureProjection = Readonly<{
   performLabels: readonly string[];
   avoidLabels: readonly string[];
   noteLabel: string;
+  /** Only goals from the exactly resolved plan version; not procedure-specific goals. */
+  planGoals?: readonly string[];
 }>;
 
 export type ProcedureLookupStatus =

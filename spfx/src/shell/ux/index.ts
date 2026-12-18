@@ -312,6 +312,11 @@ export {
   type ShellSiteSelection,
 } from "./site-selection";
 export { SiteSelector, type SiteSelectorProps } from "./SiteSelector";
+export {
+  isShellSiteSelectionLocked,
+  PROCEDURE_SURFACE_NAV_LOCK_NOTE,
+  RECORD_START_CONTEXT_MISMATCH_NOTE,
+} from "./site-selection-lock";
 export { SiteUnselectedStop } from "./SiteUnselectedStop";
 export { StatusPanel, type StatusPanelProps } from "./StatusPanel";
 export {

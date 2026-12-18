@@ -10,6 +10,8 @@ export type SiteSelectorProps = Readonly<{
   selection: ShellSiteSelection;
   options: readonly ShellSiteOption[];
   onSelectionChange: (next: ShellSiteSelection) => void;
+  /** When true, radios stay on the current selection (e.g. record form open). */
+  disabled?: boolean;
 }>;
 
 /**
@@ -20,9 +22,15 @@ export const SiteSelector: React.FC<SiteSelectorProps> = ({
   selection,
   options,
   onSelectionChange,
+  disabled = false,
 }) => {
   return (
-    <fieldset className={styles.siteSelector} data-shell-ux="site-selector">
+    <fieldset
+      className={styles.siteSelector}
+      data-shell-ux="site-selector"
+      data-shell-ux-site-selector-locked={disabled ? "true" : "false"}
+      disabled={disabled}
+    >
       <legend className={styles.siteSelectorLegend}>事業所（表示専用）</legend>
       <div className={styles.siteSelectorOptions} role="radiogroup" aria-label="事業所の表示選択">
         <label className={styles.siteOption}>
@@ -31,7 +39,12 @@ export const SiteSelector: React.FC<SiteSelectorProps> = ({
             name="shell-ux-site-selection"
             value={SHELL_SITE_SELECTION_UNSELECTED}
             checked={selection === SHELL_SITE_SELECTION_UNSELECTED}
-            onChange={() => onSelectionChange(SHELL_SITE_SELECTION_UNSELECTED)}
+            disabled={disabled}
+            onChange={() => {
+              if (!disabled) {
+                onSelectionChange(SHELL_SITE_SELECTION_UNSELECTED);
+              }
+            }}
             data-shell-ux="site-option-unselected"
           />
           <span>未選択</span>
@@ -43,7 +56,12 @@ export const SiteSelector: React.FC<SiteSelectorProps> = ({
               name="shell-ux-site-selection"
               value={option.siteId}
               checked={selection === option.siteId}
-              onChange={() => onSelectionChange(option.siteId)}
+              disabled={disabled}
+              onChange={() => {
+                if (!disabled) {
+                  onSelectionChange(option.siteId);
+                }
+              }}
               data-shell-ux={`site-option-${option.siteId}`}
             />
             <span>

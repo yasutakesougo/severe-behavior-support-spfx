@@ -128,6 +128,34 @@ export const CurrentProcedure: React.FC<CurrentProcedureProps> = ({
         {FIELD_WORKFLOW_PRESENTATION_NOTE}
       </p>
 
+      {isResolved && projection?.planGoals !== undefined ? (
+        <details
+          key={JSON.stringify([
+            context.organizationId,
+            context.siteId,
+            context.userId,
+            context.planId,
+            context.planVersion,
+            context.procedureId,
+            context.procedureVersion,
+            context.occurrenceId,
+          ])}
+          className={styles.planGoals}
+          data-field-workflow="plan-goals"
+        >
+          <summary className={styles.backButton}>この計画版の支援目標</summary>
+          {projection.planGoals.length > 0 ? (
+            <ul className={styles.planGoalList}>
+              {projection.planGoals.map((goal, index) => (
+                <li key={index}>{goal}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className={styles.sectionHint}>この計画版には支援目標が登録されていません。</p>
+          )}
+        </details>
+      ) : null}
+
       {isResolved && projection ? (
         <section className={styles.section} aria-labelledby="field-workflow-procedure-flow-heading">
           <h2

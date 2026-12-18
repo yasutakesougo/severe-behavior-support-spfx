@@ -2,6 +2,7 @@ import * as React from "react";
 import type {
   CanonicalProcedureResolutionOutcome,
   CanonicalProcedureUnresolvedReasonCode,
+  SupportPlanVersion,
 } from "../../sbs-domain/canonical-procedure-resolver.bundle";
 import { resolveCanonicalProcedureFromEntities } from "../../sbs-domain/canonical-procedure-resolver.bundle";
 import type { TodaySupportItem } from "../../sbs-domain/kiosk-read-model.bundle";
@@ -57,6 +58,7 @@ export type CurrentProcedureViewState =
       dataSource: W2SyntheticProcedureDataSource;
       dataSourceRevision: number;
       outcome: Extract<CanonicalProcedureResolutionOutcome, { status: "RESOLVED" }>;
+      planGoals?: readonly string[];
     }>
   | Readonly<{
       status: "UNRESOLVED";
@@ -80,6 +82,26 @@ export type CurrentProcedureViewState =
       dataSourceRevision: number;
       unresolvedReason: string;
     }>;
+
+/** Presentation-only projection; do not use a different plan version or scope. */
+export function resolvePlanVersionGoals(
+  plans: readonly SupportPlanVersion[],
+  target: ProcedureTargetIdentity,
+): readonly string[] | undefined {
+  const matches = plans.filter(
+    (plan) =>
+      plan.OrganizationId === target.organizationId &&
+      plan.SiteId === target.siteId &&
+      plan.UserId === target.userId &&
+      plan.planId === target.planId &&
+      plan.version === target.planVersion,
+  );
+  const goals = matches.length === 1 ? matches[0].goals : undefined;
+  return Array.isArray(goals) &&
+    goals.every((goal) => typeof goal === "string" && goal.trim().length > 0)
+    ? [...goals]
+    : undefined;
+}
 
 export interface UseCanonicalProcedureCoordinatorInput {
   currentProcedureOpen: boolean;
@@ -255,6 +277,7 @@ export function useCanonicalProcedureCoordinator(
             dataSource: expectedDataSource,
             dataSourceRevision: expectedRevision,
             outcome,
+            planGoals: resolvePlanVersionGoals(bundle.planVersions, activeTarget),
           });
         } else {
           setViewState({
@@ -373,7 +396,25 @@ export function buildOverviewCurrentProcedurePresentation(input: {
       canStartProcedureRecord: false,
       occurrenceStatus: liveOccurrenceStatus,
       context: baseContext,
-      projection: viewState.outcome.projection,
+      projection: {
+        ...viewState.outcome.projection,
+        planGoals:
+          viewState.targetKey ===
+          mintProcedureTargetKey({
+            organizationId: activeOrganizationId,
+            siteId: activeSiteId,
+            userId: selectedOccurrenceItem.userId,
+            localDate: selectedOccurrenceItem.localDate,
+            occurrenceId: selectedOccurrenceItem.occurrenceId,
+            planId: selectedOccurrenceItem.planId,
+            planVersion: selectedOccurrenceItem.planVersion,
+            procedureId: selectedOccurrenceItem.procedure.ProcedureId,
+            procedureVersion: selectedOccurrenceItem.procedure.ProcedureVersion,
+            scheduleItemId: selectedOccurrenceItem.scheduleItemId,
+          })
+            ? viewState.planGoals
+            : undefined,
+      },
     };
   }
 

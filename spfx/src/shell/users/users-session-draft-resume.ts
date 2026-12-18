@@ -15,26 +15,47 @@ export type UsersSessionDraftByUserId = Readonly<Record<string, ProcedureRecordF
 
 export const USERS_SESSION_DRAFT_RESUME_EMPTY: UsersSessionDraftByUserId = {};
 
-function bindingContextKey(context: ProcedureBindingContext): string {
-  return [
-    context.userId,
-    context.planId,
-    String(context.planVersion),
-    context.procedureId,
-    context.procedureVersion,
-    context.occurrenceId ?? "",
-  ].join("|");
-}
-
 export function procedureBindingContextsMatch(
   left: ProcedureBindingContext,
   right: ProcedureBindingContext,
 ): boolean {
-  return bindingContextKey(left) === bindingContextKey(right);
+  return (
+    left.organizationId === right.organizationId &&
+    left.siteId === right.siteId &&
+    left.userId === right.userId &&
+    left.planId === right.planId &&
+    left.planVersion === right.planVersion &&
+    left.procedureId === right.procedureId &&
+    left.procedureVersion === right.procedureVersion &&
+    (left.occurrenceId ?? "") === (right.occurrenceId ?? "")
+  );
+}
+
+/**
+ * Display-site gate for session draft remember/resume.
+ * Concrete site must match; unselected refuses restore (fail-closed).
+ * Omit displaySiteId to skip this gate.
+ */
+export function draftContextMatchesDisplaySite(
+  context: ProcedureBindingContext,
+  displaySiteId: string | undefined,
+): boolean {
+  if (displaySiteId === undefined) {
+    return true;
+  }
+  if (displaySiteId === "unselected") {
+    return false;
+  }
+  return context.siteId === displaySiteId;
 }
 
 export function isResumeWorthyDraft(draft: ProcedureRecordDraft): boolean {
-  return draft.result !== undefined || draft.note.trim().length > 0;
+  const empty = createEmptyProcedureRecordDraft();
+  return (
+    draft.result !== undefined ||
+    draft.note.trim().length > 0 ||
+    draft.performedAtLocal !== empty.performedAtLocal
+  );
 }
 
 export function isResumeWorthySnapshot(snapshot: ProcedureRecordFormSaveSnapshot): boolean {
@@ -48,6 +69,7 @@ export function rememberUserSessionDraft(
   prev: UsersSessionDraftByUserId,
   userId: string | undefined,
   snapshot: ProcedureRecordFormSaveSnapshot,
+  displaySiteId?: string,
 ): UsersSessionDraftByUserId {
   if (!userId) {
     return prev;
@@ -55,15 +77,21 @@ export function rememberUserSessionDraft(
   if (snapshot.context.userId !== userId) {
     return prev;
   }
+  if (!draftContextMatchesDisplaySite(snapshot.context, displaySiteId)) {
+    return prev;
+  }
+  const existing = prev[userId];
+  if (existing && !procedureBindingContextsMatch(existing.context, snapshot.context)) {
+    return prev;
+  }
   if (!isResumeWorthySnapshot(snapshot)) {
-    if (prev[userId] === undefined) {
+    if (existing === undefined) {
       return prev;
     }
     const next = { ...prev };
     delete next[userId];
     return next;
   }
-  const existing = prev[userId];
   if (
     existing &&
     existing.saveState === snapshot.saveState &&
@@ -113,6 +141,8 @@ export function resolveProcedureRecordResume(input: {
   authorized: boolean;
   snapshot: ProcedureRecordFormSaveSnapshot | undefined;
   currentContext: ProcedureBindingContext;
+  /** Active display-only site selection; refuses restore when mismatched. */
+  displaySiteId?: string;
 }): ProcedureRecordResume {
   const empty: ProcedureRecordResume = {
     resumed: false,
@@ -120,6 +150,12 @@ export function resolveProcedureRecordResume(input: {
     saveState: "unsaved",
   };
   if (!input.authorized || !input.snapshot) {
+    return empty;
+  }
+  if (!draftContextMatchesDisplaySite(input.currentContext, input.displaySiteId)) {
+    return empty;
+  }
+  if (!draftContextMatchesDisplaySite(input.snapshot.context, input.displaySiteId)) {
     return empty;
   }
   if (!procedureBindingContextsMatch(input.snapshot.context, input.currentContext)) {

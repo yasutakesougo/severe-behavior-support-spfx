@@ -348,7 +348,7 @@ export const ProcedureRecordForm: React.FC<ProcedureRecordFormProps> = ({
             />
           </label>
           <label>
-            補足（任意・作文中心にしない）
+            補足（下書き専用・記録には保存されません）
             <textarea
               value={draft.note}
               disabled={

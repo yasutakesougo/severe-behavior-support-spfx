@@ -87,6 +87,7 @@ describe("VP-2 staff-visible surface purity", () => {
     expect(root.getAttribute("data-field-workflow-plan-id")).toBe(context.planId);
     expect(root.getAttribute("data-field-workflow-occurrence-id")).toBe(context.occurrenceId);
     expect(container.textContent).toContain("再選択は不要です");
+    expect(container.textContent).toContain("補足（下書き専用・記録には保存されません）");
     expect(container.textContent).not.toContain("引き継いだ文脈");
     assertStaffVisibleTextIsClean(container);
   });
